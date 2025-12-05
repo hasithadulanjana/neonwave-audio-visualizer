@@ -1,0 +1,7 @@
+{
+  "name": "NeonWave Audio Visualizer",
+  "description": "An adaptive, audio-reactive 3D visualizer that syncs with YouTube audio via microphone input. Features a retro-futuristic aesthetic with dynamic colors and fluid motion.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
