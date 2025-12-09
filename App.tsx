@@ -224,6 +224,17 @@ function App() {
     { type: VisualizerType.HEXGRID, icon: 'fa-th', label: 'Hex' },
     { type: VisualizerType.CRYSTALS, icon: 'fa-gem', label: 'Crystals' },
     { type: VisualizerType.HEARTBEAT, icon: 'fa-heart', label: 'Heart' },
+    { type: VisualizerType.COSMIC_TIDE, icon: 'fa-wave-square', label: 'Tide' },
+    { type: VisualizerType.HYPER_GRID, icon: 'fa-border-all', label: 'Grid' },
+    { type: VisualizerType.CYBERSTORM, icon: 'fa-tornado', label: 'Storm' },
+    { type: VisualizerType.FRACTAL_FOREST, icon: 'fa-tree', label: 'Forest' },
+    { type: VisualizerType.PLASMA_SUN, icon: 'fa-sun', label: 'Plasma' },
+    { type: VisualizerType.QUANTUM_BLOOM, icon: 'fa-flower', label: 'Bloom' },
+    { type: VisualizerType.DUAL_SUNS, icon: 'fa-yin-yang', label: 'Dual' },
+    { type: VisualizerType.NEON_PHOENIX, icon: 'fa-dove', label: 'Phoenix' },
+    { type: VisualizerType.WORMHOLE, icon: 'fa-circle', label: 'Wormhole' },
+    { type: VisualizerType.SAKURA_STORM, icon: 'fa-leaf', label: 'Sakura' },
+    { type: VisualizerType.COSMIC_WHALE, icon: 'fa-fish', label: 'Whale' },
   ];
 
   return (

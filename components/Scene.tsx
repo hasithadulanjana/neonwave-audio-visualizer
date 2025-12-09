@@ -569,6 +569,611 @@ const VisualizerHeartbeat = ({ analyzer, colorSettings }: { analyzer: React.Muta
     );
 };
 
+// ==========================================
+// 8. NEON COSMIC TIDE
+// ==========================================
+const VisualizerCosmicTide = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const oceanRef = useRef<THREE.Mesh>(null);
+    const sunRef = useRef<THREE.Mesh>(null);
+    const particlesRef = useRef<THREE.Points>(null);
+    
+    const oceanGeometry = useMemo(() => new THREE.PlaneGeometry(50, 50, 100, 100), []);
+    const particleCount = 500;
+    const particlePositions = useMemo(() => {
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 40;
+            positions[i * 3 + 1] = Math.random() * 10;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 40;
+        }
+        return positions;
+    }, []);
+
+    useFrame((state) => {
+        if (!oceanRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        const positions = oceanGeometry.attributes.position.array as Float32Array;
+        for (let i = 0; i < positions.length; i += 3) {
+            const x = positions[i];
+            const z = positions[i + 2];
+            const dist = Math.sqrt(x * x + z * z);
+            positions[i + 1] = Math.sin(dist * 0.2 - time * 2) * (1 + data.bass * 3) + 
+                              Math.cos(x * 0.3 + time) * data.mid * 2;
+        }
+        oceanGeometry.attributes.position.needsUpdate = true;
+        
+        if (oceanRef.current.material instanceof THREE.MeshStandardMaterial) {
+            const hue = (colorSettings.hue + time * colorSettings.colorSpeed) % 1;
+            oceanRef.current.material.color.setHSL(hue, colorSettings.saturation, colorSettings.brightness);
+            oceanRef.current.material.emissiveIntensity = 1 + data.volume * 2;
+        }
+        
+        if (sunRef.current) {
+            const scale = 1 + data.bass * 0.5;
+            sunRef.current.scale.set(scale, scale, scale);
+            if (sunRef.current.material instanceof THREE.MeshStandardMaterial) {
+                sunRef.current.material.emissiveIntensity = 2 + data.volume * 3;
+            }
+        }
+        
+        if (particlesRef.current) {
+            particlesRef.current.rotation.y = time * 0.1;
+            const particlePos = particlesRef.current.geometry.attributes.position.array as Float32Array;
+            for (let i = 0; i < particleCount; i++) {
+                particlePos[i * 3 + 1] += data.high * 0.5;
+                if (particlePos[i * 3 + 1] > 15) particlePos[i * 3 + 1] = 0;
+            }
+            particlesRef.current.geometry.attributes.position.needsUpdate = true;
+        }
+    });
+
+    return (
+        <group>
+            <mesh ref={oceanRef} geometry={oceanGeometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -5, 0]}>
+                <meshStandardMaterial color="#8800ff" emissive="#00ccff" metalness={0.8} roughness={0.2} />
+            </mesh>
+            <mesh ref={sunRef} position={[0, 0, -30]}>
+                <sphereGeometry args={[5, 32, 32]} />
+                <meshStandardMaterial color="#ff0055" emissive="#ff00ff" />
+            </mesh>
+            <points ref={particlesRef}>
+                <bufferGeometry>
+                    <bufferAttribute attach="attributes-position" count={particleCount} array={particlePositions} itemSize={3} />
+                </bufferGeometry>
+                <pointsMaterial size={0.2} color="#00ffff" transparent opacity={0.8} />
+            </points>
+        </group>
+    );
+};
+
+// ==========================================
+// 9. HYPER-GRID AURORA PULSE
+// ==========================================
+const VisualizerHyperGrid = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const gridRef = useRef<THREE.Mesh>(null);
+    const pillarsRef = useRef<THREE.InstancedMesh>(null);
+    const pillarCount = 50;
+    const dummy = useMemo(() => new THREE.Object3D(), []);
+
+    useFrame((state) => {
+        if (!gridRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        const positions = (gridRef.current.geometry as THREE.PlaneGeometry).attributes.position.array as Float32Array;
+        for (let i = 0; i < positions.length; i += 3) {
+            const x = positions[i];
+            const z = positions[i + 2];
+            positions[i + 1] = Math.sin(x * 0.3 + time) * data.bass * 5;
+        }
+        gridRef.current.geometry.attributes.position.needsUpdate = true;
+        
+        if (pillarsRef.current) {
+            for (let i = 0; i < pillarCount; i++) {
+                const angle = (i / pillarCount) * Math.PI * 2;
+                const radius = 15;
+                dummy.position.set(Math.cos(angle) * radius, data.mid * 5, Math.sin(angle) * radius);
+                dummy.scale.set(0.5, 1 + data.mid * 3, 0.5);
+                dummy.updateMatrix();
+                pillarsRef.current.setMatrixAt(i, dummy.matrix);
+            }
+            pillarsRef.current.instanceMatrix.needsUpdate = true;
+        }
+    });
+
+    return (
+        <group>
+            <mesh ref={gridRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -5, 0]}>
+                <planeGeometry args={[50, 50, 50, 50]} />
+                <meshStandardMaterial color="#00ffff" emissive="#ff00ff" wireframe metalness={0.9} />
+            </mesh>
+            <instancedMesh ref={pillarsRef} args={[undefined, undefined, pillarCount]}>
+                <boxGeometry args={[1, 1, 1]} />
+                <meshStandardMaterial color="#ff00ff" emissive="#00ffff" />
+            </instancedMesh>
+        </group>
+    );
+};
+
+// ==========================================
+// 10. CYBERSTORM ENERGY SPIRAL
+// ==========================================
+const VisualizerCyberstorm = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const groupRef = useRef<THREE.Group>(null);
+    const segments = 20;
+
+    useFrame((state) => {
+        if (!groupRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        groupRef.current.children.forEach((child: any, i) => {
+            child.position.z += (0.5 + data.volume * 2 + data.bass);
+            if (child.position.z > 10) child.position.z = -50;
+            
+            const scale = 1 + data.bass * 0.8 + Math.sin(time * 3 + i) * data.mid * 0.5;
+            child.scale.set(scale, scale, 1);
+            child.rotation.z += (0.02 + data.high * 0.1);
+            
+            if (child.material) {
+                const hue = (colorSettings.hue + i * 0.05 + time * colorSettings.colorSpeed) % 1;
+                child.material.color.setHSL(hue, colorSettings.saturation, colorSettings.brightness);
+                child.material.emissiveIntensity = 1 + data.volume * 2;
+            }
+        });
+    });
+
+    return (
+        <group ref={groupRef}>
+            {Array.from({ length: segments }).map((_, i) => (
+                <mesh key={i} position={[0, 0, -i * 3]}>
+                    <torusGeometry args={[3 + i * 0.2, 0.1, 16, 100]} />
+                    <meshStandardMaterial color="#00ffff" emissive="#ff00ff" />
+                </mesh>
+            ))}
+        </group>
+    );
+};
+
+// ==========================================
+// 11. NEON BLOOM FRACTAL FOREST
+// ==========================================
+const VisualizerFractalForest = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const groupRef = useRef<THREE.Group>(null);
+    const treeCount = 30;
+
+    useFrame((state) => {
+        if (!groupRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        groupRef.current.children.forEach((child: any, i) => {
+            const scale = 1 + data.bass * 0.5 + Math.sin(time * 2 + i) * data.mid * 0.3;
+            child.scale.set(scale, scale, scale);
+            child.rotation.y = time * 0.2 + i;
+            
+            if (child.material) {
+                const hue = (colorSettings.hue + i * 0.1 + time * colorSettings.colorSpeed) % 1;
+                child.material.color.setHSL(hue, colorSettings.saturation, colorSettings.brightness);
+                child.material.emissiveIntensity = 1 + data.volume * 2;
+            }
+        });
+        
+        groupRef.current.rotation.y = time * 0.1;
+    });
+
+    return (
+        <group ref={groupRef}>
+            {Array.from({ length: treeCount }).map((_, i) => {
+                const angle = (i / treeCount) * Math.PI * 2;
+                const radius = 10;
+                return (
+                    <mesh key={i} position={[Math.cos(angle) * radius, 0, Math.sin(angle) * radius]}>
+                        <octahedronGeometry args={[1, 2]} />
+                        <meshStandardMaterial color="#ff00ff" emissive="#00ffff" />
+                    </mesh>
+                );
+            })}
+        </group>
+    );
+};
+
+// ==========================================
+// 12. RETROWAVE PLASMA SUN CORE
+// ==========================================
+const VisualizerPlasmaSun = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const sunRef = useRef<THREE.Mesh>(null);
+    const particlesRef = useRef<THREE.Points>(null);
+    const particleCount = 1000;
+    
+    const particlePositions = useMemo(() => {
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            const radius = Math.random() * 10;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI;
+            positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+            positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+            positions[i * 3 + 2] = radius * Math.cos(phi);
+        }
+        return positions;
+    }, []);
+
+    useFrame((state) => {
+        if (!sunRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        const scale = 1 + data.bass * 1.5;
+        sunRef.current.scale.set(scale, scale, scale);
+        sunRef.current.rotation.y = time * 0.5;
+        
+        if (sunRef.current.material instanceof THREE.MeshStandardMaterial) {
+            const hue = (colorSettings.hue + time * colorSettings.colorSpeed + data.bass * 0.3) % 1;
+            sunRef.current.material.color.setHSL(hue, colorSettings.saturation, colorSettings.brightness);
+            sunRef.current.material.emissiveIntensity = 2 + data.volume * 4;
+        }
+        
+        if (particlesRef.current) {
+            particlesRef.current.rotation.y = time * 0.3;
+            const scale = 1 + data.mid * 2;
+            particlesRef.current.scale.set(scale, scale, scale);
+        }
+    });
+
+    return (
+        <group>
+            <mesh ref={sunRef}>
+                <icosahedronGeometry args={[3, 3]} />
+                <meshStandardMaterial color="#ff6600" emissive="#ff00ff" metalness={0.5} roughness={0.3} />
+            </mesh>
+            <points ref={particlesRef}>
+                <bufferGeometry>
+                    <bufferAttribute attach="attributes-position" count={particleCount} array={particlePositions} itemSize={3} />
+                </bufferGeometry>
+                <pointsMaterial size={0.1} color="#ffff00" transparent opacity={0.6} />
+            </points>
+            <mesh position={[0, -10, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[100, 100]} />
+                <meshStandardMaterial color="#000000" metalness={1} roughness={0} />
+            </mesh>
+        </group>
+    );
+};
+
+// ==========================================
+// 13. QUANTUM NEON BLOOM
+// ==========================================
+const VisualizerQuantumBloom = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const groupRef = useRef<THREE.Group>(null);
+    const flowerCount = 20;
+
+    useFrame((state) => {
+        if (!groupRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        groupRef.current.children.forEach((child: any, i) => {
+            const scale = 1 + data.bass * 1.2 + Math.sin(time * 2 + i) * data.mid * 0.4;
+            child.scale.set(scale, scale, scale);
+            child.rotation.y = time * 0.3 + i * 0.5;
+            child.rotation.z = Math.sin(time + i) * data.high * 0.5;
+            
+            if (child.material) {
+                const hue = (colorSettings.hue + i * 0.15 + time * colorSettings.colorSpeed) % 1;
+                child.material.color.setHSL(hue, colorSettings.saturation, colorSettings.brightness + data.volume * 0.3);
+                child.material.emissiveIntensity = 1.5 + data.volume * 2.5;
+            }
+        });
+    });
+
+    return (
+        <group ref={groupRef}>
+            {Array.from({ length: flowerCount }).map((_, i) => {
+                const angle = (i / flowerCount) * Math.PI * 2;
+                const radius = 8 + (i % 3) * 3;
+                return (
+                    <mesh key={i} position={[Math.cos(angle) * radius, Math.sin(i) * 2, Math.sin(angle) * radius]}>
+                        <icosahedronGeometry args={[1.5, 1]} />
+                        <meshStandardMaterial color="#ff00ff" emissive="#00ffff" />
+                    </mesh>
+                );
+            })}
+        </group>
+    );
+};
+
+// ==========================================
+// 14. DUAL SUNS (NEON ECLIPSE ENGINE)
+// ==========================================
+const VisualizerDualSuns = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const sun1Ref = useRef<THREE.Mesh>(null);
+    const sun2Ref = useRef<THREE.Mesh>(null);
+    const particlesRef = useRef<THREE.Points>(null);
+    
+    const particleCount = 800;
+    const particlePositions = useMemo(() => {
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 30;
+            positions[i * 3 + 1] = (Math.random() - 0.5) * 30;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 30;
+        }
+        return positions;
+    }, []);
+
+    useFrame((state) => {
+        if (!sun1Ref.current || !sun2Ref.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        const angle = time * 0.5;
+        const radius = 8;
+        sun1Ref.current.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+        sun2Ref.current.position.set(-Math.cos(angle) * radius, 0, -Math.sin(angle) * radius);
+        
+        const scale1 = 1 + data.bass * 1.5;
+        const scale2 = 1 + data.mid * 1.5;
+        sun1Ref.current.scale.set(scale1, scale1, scale1);
+        sun2Ref.current.scale.set(scale2, scale2, scale2);
+        
+        if (sun1Ref.current.material instanceof THREE.MeshStandardMaterial) {
+            sun1Ref.current.material.emissiveIntensity = 2 + data.bass * 3;
+        }
+        if (sun2Ref.current.material instanceof THREE.MeshStandardMaterial) {
+            sun2Ref.current.material.emissiveIntensity = 2 + data.mid * 3;
+        }
+        
+        if (particlesRef.current) {
+            particlesRef.current.rotation.y = time * 0.2;
+        }
+    });
+
+    return (
+        <group>
+            <mesh ref={sun1Ref}>
+                <sphereGeometry args={[3, 32, 32]} />
+                <meshStandardMaterial color="#00ccff" emissive="#0088ff" />
+            </mesh>
+            <mesh ref={sun2Ref}>
+                <sphereGeometry args={[3, 32, 32]} />
+                <meshStandardMaterial color="#ff6600" emissive="#ff3300" />
+            </mesh>
+            <points ref={particlesRef}>
+                <bufferGeometry>
+                    <bufferAttribute attach="attributes-position" count={particleCount} array={particlePositions} itemSize={3} />
+                </bufferGeometry>
+                <pointsMaterial size={0.15} color="#ffff00" transparent opacity={0.7} />
+            </points>
+        </group>
+    );
+};
+
+// ==========================================
+// 15. NEON PHOENIX
+// ==========================================
+const VisualizerNeonPhoenix = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const phoenixRef = useRef<THREE.Group>(null);
+    const particlesRef = useRef<THREE.Points>(null);
+    
+    const particleCount = 600;
+    const particlePositions = useMemo(() => {
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            const angle = (i / particleCount) * Math.PI * 4;
+            const radius = Math.random() * 5;
+            positions[i * 3] = Math.cos(angle) * radius;
+            positions[i * 3 + 1] = Math.sin(angle) * radius - 5;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 2;
+        }
+        return positions;
+    }, []);
+
+    useFrame((state) => {
+        if (!phoenixRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        phoenixRef.current.position.y = Math.sin(time * 0.5) * 2;
+        phoenixRef.current.rotation.y = time * 0.3;
+        
+        const scale = 1 + data.bass * 0.8;
+        phoenixRef.current.scale.set(scale, scale, scale);
+        
+        if (particlesRef.current) {
+            const positions = particlesRef.current.geometry.attributes.position.array as Float32Array;
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3 + 1] += data.high * 0.3;
+                if (positions[i * 3 + 1] > 10) positions[i * 3 + 1] = -5;
+            }
+            particlesRef.current.geometry.attributes.position.needsUpdate = true;
+        }
+    });
+
+    return (
+        <group ref={phoenixRef}>
+            <mesh position={[0, 0, 0]}>
+                <sphereGeometry args={[1.5, 16, 16]} />
+                <meshStandardMaterial color="#ff6600" emissive="#ff3300" />
+            </mesh>
+            <mesh position={[-3, 0, 0]} rotation={[0, 0, Math.PI / 4]}>
+                <boxGeometry args={[5, 0.5, 0.2]} />
+                <meshStandardMaterial color="#ff00ff" emissive="#ff0088" />
+            </mesh>
+            <mesh position={[3, 0, 0]} rotation={[0, 0, -Math.PI / 4]}>
+                <boxGeometry args={[5, 0.5, 0.2]} />
+                <meshStandardMaterial color="#ff00ff" emissive="#ff0088" />
+            </mesh>
+            <points ref={particlesRef}>
+                <bufferGeometry>
+                    <bufferAttribute attach="attributes-position" count={particleCount} array={particlePositions} itemSize={3} />
+                </bufferGeometry>
+                <pointsMaterial size={0.2} color="#ffaa00" transparent opacity={0.8} />
+            </points>
+        </group>
+    );
+};
+
+// ==========================================
+// 16. WORMHOLE (RETROVOID)
+// ==========================================
+const VisualizerWormhole = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const groupRef = useRef<THREE.Group>(null);
+    const ringCount = 30;
+
+    useFrame((state) => {
+        if (!groupRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        groupRef.current.children.forEach((child: any, i) => {
+            child.position.z += (1 + data.volume * 2);
+            if (child.position.z > 10) child.position.z = -60;
+            
+            const scale = 1 + data.bass * 0.5 - i * 0.02;
+            child.scale.set(scale, scale, 1);
+            child.rotation.z = time * 0.5 + i * 0.1;
+            
+            if (child.material) {
+                const hue = (colorSettings.hue + i * 0.03 + time * colorSettings.colorSpeed) % 1;
+                child.material.color.setHSL(hue, colorSettings.saturation, colorSettings.brightness);
+                child.material.emissiveIntensity = 1 + data.volume * 2;
+            }
+        });
+    });
+
+    return (
+        <group ref={groupRef}>
+            {Array.from({ length: ringCount }).map((_, i) => (
+                <mesh key={i} position={[0, 0, -i * 2.5]}>
+                    <torusGeometry args={[2 + i * 0.1, 0.15, 16, 100]} />
+                    <meshStandardMaterial color="#00ffff" emissive="#ff00ff" />
+                </mesh>
+            ))}
+        </group>
+    );
+};
+
+// ==========================================
+// 17. SAKURA STORM
+// ==========================================
+const VisualizerSakuraStorm = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const particlesRef = useRef<THREE.Points>(null);
+    const particleCount = 1000;
+    
+    const particlePositions = useMemo(() => {
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 40;
+            positions[i * 3 + 1] = Math.random() * 20 - 5;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 40;
+        }
+        return positions;
+    }, []);
+
+    useFrame((state) => {
+        if (!particlesRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        const positions = particlesRef.current.geometry.attributes.position.array as Float32Array;
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] += Math.sin(time + i) * data.mid * 0.1;
+            positions[i * 3 + 1] -= 0.05 + data.bass * 0.2;
+            positions[i * 3 + 2] += Math.cos(time + i) * data.high * 0.1;
+            
+            if (positions[i * 3 + 1] < -10) {
+                positions[i * 3 + 1] = 15;
+                positions[i * 3] = (Math.random() - 0.5) * 40;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 40;
+            }
+        }
+        particlesRef.current.geometry.attributes.position.needsUpdate = true;
+        particlesRef.current.rotation.y = time * 0.1;
+    });
+
+    return (
+        <points ref={particlesRef}>
+            <bufferGeometry>
+                <bufferAttribute attach="attributes-position" count={particleCount} array={particlePositions} itemSize={3} />
+            </bufferGeometry>
+            <pointsMaterial size={0.3} color="#ffaacc" transparent opacity={0.9} />
+        </points>
+    );
+};
+
+// ==========================================
+// 18. COSMIC WHALE
+// ==========================================
+const VisualizerCosmicWhale = ({ analyzer, colorSettings }: { analyzer: React.MutableRefObject<IAudioAnalyzer | null>, colorSettings: ColorSettings }) => {
+    const whaleRef = useRef<THREE.Group>(null);
+    const particlesRef = useRef<THREE.Points>(null);
+    
+    const particleCount = 300;
+    const particlePositions = useMemo(() => {
+        const positions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 20;
+            positions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+            positions[i * 3 + 2] = Math.random() * -20;
+        }
+        return positions;
+    }, []);
+
+    useFrame((state) => {
+        if (!whaleRef.current || !analyzer.current) return;
+        const data = analyzer.current.getAudioData();
+        const time = state.clock.getElapsedTime();
+        
+        whaleRef.current.position.y = Math.sin(time * 0.3) * 3;
+        whaleRef.current.position.x = Math.cos(time * 0.2) * 5;
+        whaleRef.current.rotation.z = Math.sin(time * 0.3) * 0.2;
+        
+        const scale = 1 + data.bass * 0.3;
+        whaleRef.current.scale.set(scale, scale, scale);
+        
+        if (particlesRef.current) {
+            const positions = particlesRef.current.geometry.attributes.position.array as Float32Array;
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3 + 2] += 0.1;
+                if (positions[i * 3 + 2] > 10) positions[i * 3 + 2] = -20;
+            }
+            particlesRef.current.geometry.attributes.position.needsUpdate = true;
+        }
+    });
+
+    return (
+        <group>
+            <group ref={whaleRef}>
+                <mesh position={[0, 0, 0]}>
+                    <sphereGeometry args={[2, 16, 16]} />
+                    <meshStandardMaterial color="#00ccff" emissive="#0088ff" />
+                </mesh>
+                <mesh position={[0, 0, -3]}>
+                    <coneGeometry args={[1.5, 4, 16]} />
+                    <meshStandardMaterial color="#ff00ff" emissive="#8800ff" />
+                </mesh>
+                <mesh position={[-2, 0, -1]} rotation={[0, 0, Math.PI / 4]}>
+                    <boxGeometry args={[3, 0.3, 1]} />
+                    <meshStandardMaterial color="#00ffff" emissive="#00ccff" />
+                </mesh>
+                <mesh position={[2, 0, -1]} rotation={[0, 0, -Math.PI / 4]}>
+                    <boxGeometry args={[3, 0.3, 1]} />
+                    <meshStandardMaterial color="#00ffff" emissive="#00ccff" />
+                </mesh>
+            </group>
+            <points ref={particlesRef}>
+                <bufferGeometry>
+                    <bufferAttribute attach="attributes-position" count={particleCount} array={particlePositions} itemSize={3} />
+                </bufferGeometry>
+                <pointsMaterial size={0.15} color="#00ffff" transparent opacity={0.7} />
+            </points>
+        </group>
+    );
+};
+
 
 // ==========================================
 // MAIN SCENE COMPONENT
@@ -598,6 +1203,17 @@ export const Scene: React.FC<SceneProps> = ({ analyzer, isListening, visualizerT
         {visualizerType === VisualizerType.HEXGRID && <VisualizerHexGrid analyzer={analyzer} colorSettings={colorSettings} />}
         {visualizerType === VisualizerType.CRYSTALS && <VisualizerCrystals analyzer={analyzer} colorSettings={colorSettings} />}
         {visualizerType === VisualizerType.HEARTBEAT && <VisualizerHeartbeat analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.COSMIC_TIDE && <VisualizerCosmicTide analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.HYPER_GRID && <VisualizerHyperGrid analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.CYBERSTORM && <VisualizerCyberstorm analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.FRACTAL_FOREST && <VisualizerFractalForest analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.PLASMA_SUN && <VisualizerPlasmaSun analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.QUANTUM_BLOOM && <VisualizerQuantumBloom analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.DUAL_SUNS && <VisualizerDualSuns analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.NEON_PHOENIX && <VisualizerNeonPhoenix analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.WORMHOLE && <VisualizerWormhole analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.SAKURA_STORM && <VisualizerSakuraStorm analyzer={analyzer} colorSettings={colorSettings} />}
+        {visualizerType === VisualizerType.COSMIC_WHALE && <VisualizerCosmicWhale analyzer={analyzer} colorSettings={colorSettings} />}
       </group>
 
       <EffectComposer enableNormalPass={false}>
