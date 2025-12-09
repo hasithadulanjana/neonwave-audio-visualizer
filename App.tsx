@@ -28,6 +28,11 @@ function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === 'child') {
       setIsChildWindow(true);
+      // Get initial visualizer type from parent via URL
+      const vizType = params.get('visualizer');
+      if (vizType && vizType in VisualizerType) {
+        setChildVisualizerType(vizType as VisualizerType);
+      }
     }
   }, []);
   
@@ -193,7 +198,7 @@ function App() {
       const top = (window.screen.height - height) / 2;
       
       window.open(
-          window.location.href + (window.location.href.includes('?') ? '&' : '?') + 'mode=child',
+          window.location.href + (window.location.href.includes('?') ? '&' : '?') + `mode=child&visualizer=${visualizerType}`,
           'NeonWaveVisualizer',
           `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,location=no,status=no`
       );
